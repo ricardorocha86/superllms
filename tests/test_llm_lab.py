@@ -20,34 +20,44 @@ def laboratorio():
     return at.run()
 
 
-def test_catalogo_e_selecao_com_filtros():
+def test_selecao_global_e_por_empresa():
     at = laboratorio()
     assert not at.exception
-    seletor = "seletor_modelos_fabricantes"
-    iniciais = at.multiselect(key=seletor).value
-    assert iniciais
-    assert botao(at, "Testar modelos selecionados").disabled
-    at.text_area(key="lab_prompt").input("Compare estes modelos.").run()
-    at.text_input(key="lab_busca").input("nenhum-modelo-com-este-nome-123").run()
-    assert not at.exception
-    assert at.multiselect(key=seletor).value == iniciais
-    assert any("Nenhum modelo encontrado" in item.value for item in at.info)
-    botao(at, "Limpar seleção").click().run()
-    assert not at.multiselect(key=seletor).value
-    assert botao(at, "Testar modelos selecionados").disabled
+    titulos = [item.value for item in at.subheader]
+    assert titulos[:2] == ["01 · Selecione os modelos", "02 · Escreva o prompt"]
+    geral = "lab_marcar_todos"
+    empresa = "lab_grupo_OpenAI"
     uid = "OpenAI::gpt-6-luna"
-    at.text_input(key="lab_busca").input("gpt-6-luna").run()
-    at.button(key=f"lab_alternar_{uid}").click().run()
-    assert at.multiselect(key=seletor).value == [uid]
+    individual = f"lab_modelo_{uid}"
+    modelo = df_modelos[df_modelos["empresa"].eq("OpenAI")]["uid"].tolist()
+    selecionados = lambda: set(at.session_state["uids_modelos_selecionados"])
+
+    at.checkbox(key=geral).check().run()
+    assert not at.exception and selecionados() == set(df_modelos["uid"])
+    assert at.checkbox(key=empresa).value
+    at.checkbox(key=empresa).uncheck().run()
+    assert not at.exception and not at.checkbox(key=geral).value
+    assert selecionados() == set(df_modelos["uid"]) - set(modelo)
+    at.checkbox(key=empresa).check().run()
+    assert at.checkbox(key=geral).value
+    at.checkbox(key=individual).uncheck().run()
+    assert not at.checkbox(key=empresa).value and not at.checkbox(key=geral).value
+    botao(at, "Desmarcar todos").click().run()
+    assert not at.exception and not selecionados()
+    assert botao(at, "Testar modelos selecionados").disabled
+    at.checkbox(key=individual).check().run()
+    at.text_area(key="lab_prompt").input("Compare estes modelos.").run()
+    assert not at.exception and selecionados() == {uid}
     assert not botao(at, "Testar modelos selecionados").disabled
-    at.button(key=f"lab_alternar_{uid}").click().run()
-    assert not at.exception and not at.multiselect(key=seletor).value
 
 
 def test_envia_o_mesmo_prompt_a_dois_modelos_e_mostra_resultados():
     at = laboratorio()
     uids = ["OpenAI::gpt-6-luna", "OpenAI::gpt-6.2-sol"]
-    at.multiselect(key="seletor_modelos_fabricantes").set_value(uids).run()
+    botao(at, "Desmarcar todos").click().run()
+    for uid in uids:
+        at.checkbox(key=f"lab_modelo_{uid}").check()
+    at.run()
     at.text_area(key="lab_prompt").input("Explique um p-valor.").run()
     resposta = SimpleNamespace(output_text="Resposta simulada.",
                               usage=SimpleNamespace(input_tokens=17, output_tokens=5))

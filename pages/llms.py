@@ -14,7 +14,7 @@ try:
 except ImportError:  # O app mostra um erro claro se um modelo Anthropic for usado.
     AsyncAnthropic = None
 
-from modelos import DATA_ATUALIZACAO, df_modelos
+from modelos import df_modelos
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -41,39 +41,6 @@ def preco_para_float(valor):
         return float(str(valor).replace("$", "").replace(",", ".").strip())
     except Exception:
         return 0.0
-
-
-FAIXAS_DE_PRECO = {
-    "Todos os preços": None,
-    "Baratos (até US$ 10)": "Baratos",
-    "Intermediários (US$ 10 a 25)": "Intermediários",
-    "Caros (acima de US$ 25)": "Caros",
-}
-
-
-def classificar_faixa_de_preco(modelo):
-    """Classifica o custo de 1M de tokens de entrada + 1M de saída."""
-    if "N/D" in (modelo["custo_input_1M"], modelo["custo_output_1M"]):
-        return "Não informado"
-    custo_total = preco_para_float(modelo["custo_input_1M"]) + preco_para_float(
-        modelo["custo_output_1M"]
-    )
-    if custo_total <= 10:
-        return "Baratos"
-    if custo_total <= 25:
-        return "Intermediários"
-    return "Caros"
-
-
-def formatar_contexto(valor):
-    if pd.isna(valor) or valor is None:
-        return "N/D"
-    valor = int(valor)
-    if valor >= 1_000_000:
-        return f"{valor / 1_000_000:g}M"
-    if valor >= 1_000:
-        return f"{valor // 1_000}k"
-    return str(valor)
 
 
 def obter_secret(nome):
@@ -489,69 +456,87 @@ st.html("""<style>
 </style>""")
 
 st.title("Laboratório de Modelos")
-st.caption(
-    "Um único prompt, várias respostas em paralelo. Compare qualidade, tempo e custo "
-    "sem trocar de janela."
-)
+st.caption("Compare as respostas de vários modelos ao mesmo prompt.")
 
+st.subheader("01 · Selecione os modelos")
 df_base = (
     df_modelos.drop_duplicates("uid")
     .sort_values(["empresa", "modelo_nome", "provedor"], kind="stable")
-    .copy()
+    .reset_index(drop=True)
 )
-opcoes = df_base["uid"].tolist()
-rotulos = {
-    row.uid: f"{row.modelo_nome} · {row.provedor}"
-    for row in df_base.itertuples()
-}
-credenciais = {
-    chave: bool(obter_secret(chave))
-    for chave in df_base["api_key_secret"].unique()
-}
-df_base["configurado"] = df_base["api_key_secret"].map(credenciais).fillna(False)
-df_base["faixa"] = df_base.apply(classificar_faixa_de_preco, axis=1)
-raiz_catalogo = df_base["configurado"].any()
-ranking = df_base.assign(
-    prioridade=df_base["tier"].map(
-        {"Elite": 5, "Pro": 4, "Preview": 3, "Básico": 2, "Free": 1}
-    ).fillna(0),
-    direto=~df_base["provedor"].str.contains("OpenRouter", case=False),
-).sort_values(
-    ["configurado", "prioridade", "direto"], ascending=False, kind="stable"
-)
-if raiz_catalogo:
-    ranking = ranking[ranking["configurado"]]
-
-uids_padrao = ranking.drop_duplicates("empresa")["uid"].tolist()
-# A seleção inicial é pequena. O preset permite explorar todos os fabricantes.
-recomendados = (
-    ranking[ranking["selecionar_padrao"]]
-    .sort_values("direto", ascending=False, kind="stable")
-    .drop_duplicates("empresa")["uid"].tolist()
-)
-uids_iniciais = list(dict.fromkeys(recomendados + uids_padrao))[:3]
-chave_seletor = "seletor_modelos_fabricantes"
-if chave_seletor not in st.session_state:
-    st.session_state[chave_seletor] = uids_iniciais
-else:
-    st.session_state[chave_seletor] = [
-        uid for uid in st.session_state[chave_seletor] if uid in rotulos
-    ]
+uids = df_base["uid"].tolist()
 
 
-def restaurar_selecao(uids):
-    st.session_state[chave_seletor] = list(dict.fromkeys(uids))
+def chave_modelo(uid):
+    return f"lab_modelo_{uid}"
 
 
-def alternar_modelo(uid):
-    atuais = st.session_state[chave_seletor]
-    restaurar_selecao(
-        [outro for outro in atuais if outro != uid] if uid in atuais else [*atuais, uid]
+def marcar_modelos(grupo, marcado):
+    for uid in grupo:
+        st.session_state[chave_modelo(uid)] = marcado
+
+
+def alterar_grupo(chave, grupo):
+    marcar_modelos(grupo, st.session_state[chave])
+
+
+def seletor_grupo(rotulo, chave, grupo):
+    # Deriva o estado do grupo em todo rerun, inclusive após um clique individual.
+    st.session_state[chave] = bool(grupo) and all(
+        st.session_state[chave_modelo(uid)] for uid in grupo
+    )
+    st.checkbox(rotulo, key=chave, on_change=alterar_grupo, args=(chave, grupo))
+
+
+antigas = st.session_state.get("uids_modelos_selecionados")
+if antigas is None:
+    recomendados = df_base.loc[df_base["selecionar_padrao"]]
+    diretos = recomendados.loc[~recomendados["provedor"].str.contains("OpenRouter")]
+    com_chave = df_base["api_key_secret"].map(
+        {nome: bool(obter_secret(nome)) for nome in df_base["api_key_secret"].unique()}
+    )
+    disponiveis = df_base.loc[com_chave & df_base["selecionar_padrao"]]
+    antigas = list(dict.fromkeys(
+        disponiveis["uid"].tolist() + diretos["uid"].tolist()
+    ))[:3]
+for uid in uids:
+    st.session_state.setdefault(chave_modelo(uid), uid in antigas)
+
+marcar, limpar = st.columns([1, 2], vertical_alignment="center")
+with marcar:
+    seletor_grupo("Todos os modelos", "lab_marcar_todos", uids)
+with limpar:
+    st.button(
+        "Desmarcar todos", on_click=marcar_modelos, args=(uids, False),
+        disabled=not any(st.session_state[chave_modelo(uid)] for uid in uids),
     )
 
+# As empresas ficam todas visíveis, sem filtros ou fichas entre os modelos.
+grupos = list(df_base.groupby("empresa", sort=False))
+linhas = [grupos[i:i + 3] for i in range(0, len(grupos), 3)]
+for linha in linhas:
+    colunas = st.columns(3, gap="large")
+    for coluna, (empresa, modelos_empresa) in zip(colunas, linha):
+        with coluna:
+            st.markdown(f"#### {empresa}")
+            grupo = modelos_empresa["uid"].tolist()
+            seletor_grupo(f"Todos · {empresa}", f"lab_grupo_{empresa}", grupo)
+            nomes_repetidos = modelos_empresa["modelo_nome"].str.casefold().duplicated(keep=False)
+            for modelo, repetido in zip(modelos_empresa.itertuples(), nomes_repetidos):
+                rotulo = modelo.modelo_nome
+                if repetido:
+                    rotulo += f" · {modelo.provedor}"
+                st.checkbox(rotulo, key=chave_modelo(modelo.uid))
 
+uids_selecionados = [uid for uid in uids if st.session_state[chave_modelo(uid)]]
+st.session_state["uids_modelos_selecionados"] = uids_selecionados
+modelos_selecionados = df_base[df_base["uid"].isin(uids_selecionados)]
+total = len(modelos_selecionados)
+st.caption(f"{total} modelo selecionado" if total == 1 else f"{total} modelos selecionados")
+
+st.divider()
 with st.container(border=True):
-    st.subheader("01 · Escreva o prompt")
+    st.subheader("02 · Escreva o prompt")
     prompt = st.text_area(
         "Prompt", height=165,
         placeholder="Ex.: Explique o que é um p-valor com um exemplo do cotidiano.",
@@ -570,149 +555,10 @@ with st.container(border=True):
         prompt_preview = construir_prompt_final(prompt, tamanho_resposta, selecoes_personalidade)
         st.markdown("**Texto enviado a todos os modelos**")
         st.code(prompt_preview, language="text", wrap_lines=True)
-
-tokens_estimados = contar_tokens(prompt_preview)
-st.subheader("02 · Monte a comparação")
-catalogo, selecao = st.columns([3, 2], gap="large", vertical_alignment="top")
-
-with selecao:
-    with st.container(border=True):
-        st.markdown("#### Sua seleção")
-        uids_selecionados = st.multiselect(
-            "Modelos selecionados",
-            opcoes,
-            format_func=lambda uid: rotulos[uid],
-            key=chave_seletor,
-            placeholder="Busque ou adicione pelo catálogo",
-            help="A mesma versão pode aparecer em provedores diferentes, com preços e chaves diferentes.",
-        )
-        preset, limpar = st.columns(2)
-        preset.button(
-            "Um por fabricante", on_click=restaurar_selecao, args=(uids_padrao,),
-            width="stretch",
-            help="Usa a categoria do catálogo, não um ranking de desempenho.",
-        )
-        limpar.button(
-            "Limpar seleção", on_click=restaurar_selecao, args=([],), width="stretch",
-            disabled=not uids_selecionados,
-        )
-        st.session_state["uids_modelos_selecionados"] = uids_selecionados.copy()
-        modelos_selecionados = (
-            df_base.set_index("uid", drop=False).loc[uids_selecionados].reset_index(drop=True)
-        )
-        total = len(modelos_selecionados)
-        prontos = int(modelos_selecionados["configurado"].sum())
-        st.caption(f"{total} selecionado(s) · {prontos} com chave configurada")
-        if total and prontos != total:
-            st.warning(
-                "Há modelos sem chave. Se você iniciar, só os modelos com chave serão consultados."
-            )
-        if total:
-            previstos = modelos_selecionados[modelos_selecionados["configurado"]]
-            preco_entrada = sum(previstos["custo_input_1M"].map(preco_para_float))
-            st.caption(
-                f"Entrada estimada: ~{tokens_estimados:,} tokens por modelo · "
-                f"US$ {preco_entrada * tokens_estimados / 1_000_000:.5f} no total"
-                if prontos else "Nenhum dos modelos selecionados tem chave configurada."
-            )
-            if prontos:
-                if previstos["custo_input_1M"].eq("N/D").any():
-                    st.caption("A estimativa é parcial: há tarifas de entrada não informadas.")
-                st.caption("Não inclui saída, cache ou ajustes de preço do provedor.")
-        botao_teste = st.button(
-            "Testar modelos selecionados", type="primary", width="stretch",
-            disabled=not prompt.strip() or not prontos,
-        )
-        if not prompt.strip():
-            st.caption("Escreva um prompt para iniciar.")
-        elif not total:
-            st.caption("Adicione pelo menos um modelo para iniciar.")
-
-with catalogo:
-    st.markdown("#### Catálogo")
-    busca = st.text_input(
-        "Buscar no catálogo", placeholder="Modelo, fabricante, provedor ou ID",
-        key="lab_busca",
-    ).strip().casefold()
-
-    def voltar_primeira_pagina():
-        st.session_state["lab_pagina"] = 1
-
-    with st.expander("Filtros do catálogo"):
-        col_fabricante, col_provedor = st.columns(2)
-        fabricantes = col_fabricante.multiselect(
-            "Fabricantes", sorted(df_base["empresa"].unique()),
-            key="lab_fabricantes", on_change=voltar_primeira_pagina,
-        )
-        provedores = col_provedor.multiselect(
-            "Provedores", sorted(df_base["provedor"].unique()),
-            key="lab_provedores", on_change=voltar_primeira_pagina,
-        )
-        preco = st.selectbox(
-            "Faixa de preço por 1M tokens de entrada + 1M de saída",
-            list(FAIXAS_DE_PRECO), key="lab_preco", on_change=voltar_primeira_pagina,
-        )
-        so_configurados = st.toggle(
-            "Só provedores com chave", key="lab_configurados", on_change=voltar_primeira_pagina,
-        )
-
-    filtrados = df_base
-    if busca:
-        combinado = (
-            filtrados["modelo_nome"] + " " + filtrados["empresa"] + " "
-            + filtrados["provedor"] + " " + filtrados["modelo_id"]
-        ).str.casefold()
-        filtrados = filtrados[combinado.str.contains(busca, regex=False)]
-    if fabricantes:
-        filtrados = filtrados[filtrados["empresa"].isin(fabricantes)]
-    if provedores:
-        filtrados = filtrados[filtrados["provedor"].isin(provedores)]
-    if FAIXAS_DE_PRECO[preco]:
-        filtrados = filtrados[filtrados["faixa"].eq(FAIXAS_DE_PRECO[preco])]
-    if so_configurados:
-        filtrados = filtrados[filtrados["configurado"]]
-
-    st.caption(
-        f"{len(filtrados)} de {len(df_base)} opções · Base revisada em {DATA_ATUALIZACAO}"
+    botao_teste = st.button(
+        "Testar modelos selecionados", type="primary", width="stretch",
+        disabled=not prompt.strip() or not total,
     )
-    por_pagina = 6
-    paginas = max(1, (len(filtrados) + por_pagina - 1) // por_pagina)
-    if st.session_state.get("lab_ultima_busca") != busca:
-        voltar_primeira_pagina()
-        st.session_state["lab_ultima_busca"] = busca
-    st.session_state["lab_pagina"] = min(st.session_state.get("lab_pagina", 1), paginas)
-    if paginas > 1:
-        pagina = st.number_input(
-            "Página do catálogo", min_value=1, max_value=paginas, step=1, key="lab_pagina",
-        )
-    else:
-        pagina = 1
-    if filtrados.empty:
-        st.info("Nenhum modelo encontrado. Limpe a busca ou ajuste os filtros.")
-    for modelo in filtrados.iloc[(pagina - 1) * por_pagina:pagina * por_pagina].itertuples():
-        with st.container(border=True):
-            ficha, acao = st.columns([4, 2], vertical_alignment="center")
-            with ficha:
-                st.text(modelo.modelo_nome)
-                st.caption(f"{modelo.empresa} · {modelo.provedor} · {modelo.tier} · {modelo.status}")
-                st.caption(
-                    f"Contexto {formatar_contexto(modelo.contexto_tokens)} · "
-                    f"Entrada {modelo.custo_input_1M} · Saída {modelo.custo_output_1M} por 1M tokens"
-                )
-            with acao:
-                escolhido = modelo.uid in uids_selecionados
-                st.button(
-                    "Remover" if escolhido else "Adicionar",
-                    key=f"lab_alternar_{modelo.uid}", on_click=alternar_modelo,
-                    args=(modelo.uid,), width="stretch",
-                    help=f"{'Remover' if escolhido else 'Adicionar'} {modelo.modelo_nome}",
-                )
-                st.caption("Chave disponível" if modelo.configurado else "Sem chave")
-            with st.expander("Ficha técnica"):
-                st.code(modelo.modelo_id, language="text")
-                if modelo.observacao:
-                    st.text(str(modelo.observacao))
-                st.caption(f"Fonte do catálogo: {modelo.fonte}")
 
 if botao_teste:
     if not prompt.strip():
