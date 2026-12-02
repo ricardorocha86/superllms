@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 import historico
-from modelos import df_modelos
+from modelos import obter_tarifas
 from openrouter_api import obter_creditos, obter_geracao
 
 
@@ -28,15 +28,12 @@ def custo_estimado(evento):
     O OpenRouter devolve o custo real em ``custo_usd``; OpenAI, Anthropic, Groq
     e afins não devolvem nada, então o melhor disponível é o preço do catálogo.
     """
-    modelo = df_modelos[df_modelos["modelo_id"] == evento.get("modelo_id")]
-    if modelo.empty:
+    tarifas = obter_tarifas(evento.get("provedor"), evento.get("modelo_id"))
+    if tarifas is None or "N/D" in tarifas:
         return None
-    linha = modelo.iloc[0]
     entrada = (evento.get("tokens_entrada") or 0) / 1_000_000
     saida = (evento.get("tokens_saida") or 0) / 1_000_000
-    return entrada * preco_para_float(linha["custo_input_1M"]) + saida * preco_para_float(
-        linha["custo_output_1M"]
-    )
+    return entrada * preco_para_float(tarifas[0]) + saida * preco_para_float(tarifas[1])
 
 
 st.title("Histórico de Uso")

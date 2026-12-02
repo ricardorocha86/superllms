@@ -34,10 +34,12 @@ col4.metric("Preview", int((df_modelos["status"] == "Preview").sum()))
 st.markdown("### Fontes consultadas")
 st.markdown(
     """
-- [OpenAI API Models](https://platform.openai.com/docs/models)
-- [Google Gemini API Models](https://ai.google.dev/gemini-api/docs/models)
-- [Anthropic Claude Models](https://docs.anthropic.com/en/docs/about-claude/models/overview)
+- [OpenAI API Models](https://developers.openai.com/api/docs/pricing)
+- [Google Gemini API Models](https://aistudio.google.com/docs/models)
+- [Anthropic Claude Models](https://platform.claude.com/docs/en/models/overview)
 - [Groq Supported Models](https://console.groq.com/docs/models)
+- [xAI: modelos e preços](https://docs.grok.com/developers/pricing)
+- [DeepSeek: modelos e preços](https://api-docs.deepseek.com/quick_start/pricing/)
 - [OpenRouter Models API](https://openrouter.ai/api/v1/models)
 """
 )

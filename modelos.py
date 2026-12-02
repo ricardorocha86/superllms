@@ -1,20 +1,20 @@
 # Base atualizada dos modelos de IA usados pelo app.
 #
-# Fontes consultadas em 2026-07-11:
-# - OpenAI API docs: https://platform.openai.com/docs/models
-# - Google Gemini API docs: https://ai.google.dev/gemini-api/docs/models
-# - Anthropic Claude Platform docs: https://docs.anthropic.com/en/docs/about-claude/models/overview
+# Fontes consultadas em 2026-12-02:
+# - OpenAI API docs: https://developers.openai.com/api/docs/pricing
+# - Google Gemini API docs: https://aistudio.google.com/docs/models
+# - Anthropic Claude Platform docs: https://platform.claude.com/docs/en/models/overview
 # - Groq supported models: https://console.groq.com/docs/models
 # - OpenRouter public models API: https://openrouter.ai/api/v1/models
-# - X.AI models API: https://api.x.ai/v1/models
-# - DeepSeek models API: https://api.deepseek.com/models
+# - X.AI models API: https://docs.grok.com/developers/pricing
+# - DeepSeek models API: https://api-docs.deepseek.com/quick_start/pricing/
 
 from datetime import datetime, timezone
 
 import pandas as pd
 
 
-DATA_ATUALIZACAO = "2026-07-11"
+DATA_ATUALIZACAO = "2026-12-02"
 
 OPENAI_BASE_URL = "https://api.openai.com/v1"
 GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
@@ -68,427 +68,75 @@ def _modelo(
     }
 
 
-modelos_db = [
-    # OpenAI - família GPT-5.6.
-    _modelo(
-        empresa="OpenAI",
-        modelo_id="gpt-5.6-sol",
-        modelo_nome="GPT-5.6 Sol",
-        provedor="OpenAI",
-        base_url=OPENAI_BASE_URL,
-        api_tipo="openai_responses",
-        api_key_secret="OPENAI_API_KEY",
-        custo_input_1M="$5.00",
-        custo_output_1M="$30.00",
-        tier="Elite",
-        creditos=10,
-        contexto_tokens=1_050_000,
-        status="Atual",
-        fonte="OpenAI API docs",
-        logo="openai.jpg",
-        cor="#1f77b4",
-    ),
-    _modelo(
-        empresa="OpenAI",
-        modelo_id="gpt-5.6-terra",
-        modelo_nome="GPT-5.6 Terra",
-        provedor="OpenAI",
-        base_url=OPENAI_BASE_URL,
-        api_tipo="openai_responses",
-        api_key_secret="OPENAI_API_KEY",
-        custo_input_1M="$2.50",
-        custo_output_1M="$15.00",
-        tier="Pro",
-        creditos=5,
-        contexto_tokens=1_050_000,
-        status="Atual",
-        fonte="OpenAI API docs",
-        logo="openai.jpg",
-        cor="#1f77b4",
-    ),
-    _modelo(
-        empresa="OpenAI",
-        modelo_id="gpt-5.6-luna",
-        modelo_nome="GPT-5.6 Luna",
-        provedor="OpenAI",
-        base_url=OPENAI_BASE_URL,
-        api_tipo="openai_responses",
-        api_key_secret="OPENAI_API_KEY",
-        custo_input_1M="$1.00",
-        custo_output_1M="$6.00",
-        tier="Básico",
-        creditos=2,
-        contexto_tokens=1_050_000,
-        status="Atual",
-        fonte="OpenAI API docs",
-        logo="openai.jpg",
-        cor="#1f77b4",
-        selecionar_padrao=True,
-    ),
-    # Google Gemini - via endpoint OpenAI-compatible oficial.
-    _modelo(
-        empresa="Google",
-        modelo_id="gemini-3.5-flash",
-        modelo_nome="Gemini 3.5 Flash",
-        provedor="Google Gemini",
-        base_url=GEMINI_OPENAI_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="GEMINI_API_KEY",
-        custo_input_1M="$1.50",
-        custo_output_1M="$9.00",
-        tier="Pro",
-        creditos=2,
-        contexto_tokens=None,
-        status="Stable",
-        fonte="Google Gemini API docs",
-        logo="google.JPG",
-        cor="#ff7f0e",
-    ),
-    _modelo(
-        empresa="Google",
-        modelo_id="gemini-3.1-flash-lite",
-        modelo_nome="Gemini 3.1 Flash-Lite",
-        provedor="Google Gemini",
-        base_url=GEMINI_OPENAI_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="GEMINI_API_KEY",
-        custo_input_1M="$0.25",
-        custo_output_1M="$1.50",
-        tier="Básico",
-        creditos=1,
-        contexto_tokens=None,
-        status="Stable",
-        fonte="Google Gemini API docs",
-        logo="google.JPG",
-        cor="#ff7f0e",
-        selecionar_padrao=True,
-    ),
-    _modelo(
-        empresa="Google",
-        modelo_id="gemini-3.1-pro-preview",
-        modelo_nome="Gemini 3.1 Pro Preview",
-        provedor="Google Gemini",
-        base_url=GEMINI_OPENAI_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="GEMINI_API_KEY",
-        custo_input_1M="$2.00",
-        custo_output_1M="$12.00",
-        tier="Preview",
-        creditos=4,
-        contexto_tokens=None,
-        status="Preview",
-        fonte="Google Gemini API docs",
-        logo="google.JPG",
-        cor="#ff7f0e",
-    ),
+# Rotas das APIs diretas. Nunca troque uma chave junto com o ID do modelo.
+_ROTAS = {
+    "OpenAI": (OPENAI_BASE_URL, "openai_responses", "OPENAI_API_KEY", "OpenAI API docs"),
+    "Google Gemini": (GEMINI_OPENAI_BASE_URL, "chat_completions", "GEMINI_API_KEY", "Gemini API docs"),
+    "Anthropic": ("", "anthropic_messages", "ANTHROPIC_API_KEY", "Claude API docs"),
+    "Groq": (GROQ_BASE_URL, "chat_completions", "GROQ_API_KEY", "Groq supported models"),
+    "X.AI": (XAI_BASE_URL, "chat_completions", "XAI_API_KEY", "xAI pricing docs"),
+    "DeepSeek": (DEEPSEEK_BASE_URL, "chat_completions", "DEEPSEEK_API_KEY", "DeepSeek pricing docs"),
+}
 
-    # Anthropic - Claude API nativa.
-    _modelo(
-        empresa="Anthropic",
-        modelo_id="claude-fable-5",
-        modelo_nome="Claude Fable 5",
-        provedor="Anthropic",
-        base_url="",
-        api_tipo="anthropic_messages",
-        api_key_secret="ANTHROPIC_API_KEY",
-        custo_input_1M="$10.00",
-        custo_output_1M="$50.00",
-        tier="Elite",
-        creditos=10,
-        contexto_tokens=1_000_000,
-        status="Atual",
-        fonte="Anthropic Claude Platform docs",
-        logo="anthropic.JPG",
-        cor="#d62728",
-    ),
-    _modelo(
-        empresa="Anthropic",
-        modelo_id="claude-sonnet-5",
-        modelo_nome="Claude Sonnet 5",
-        provedor="Anthropic",
-        base_url="",
-        api_tipo="anthropic_messages",
-        api_key_secret="ANTHROPIC_API_KEY",
-        custo_input_1M="$2.00",
-        custo_output_1M="$10.00",
-        tier="Pro",
-        creditos=2,
-        contexto_tokens=1_000_000,
-        status="Atual",
-        fonte="Anthropic Claude Platform docs",
-        logo="anthropic.JPG",
-        cor="#d62728",
-        observacao="Preço introdutório até 2026-08-31.",
-    ),
-    _modelo(
-        empresa="Anthropic",
-        modelo_id="claude-haiku-4-5-20251001",
-        modelo_nome="Claude Haiku 4.5",
-        provedor="Anthropic",
-        base_url="",
-        api_tipo="anthropic_messages",
-        api_key_secret="ANTHROPIC_API_KEY",
-        custo_input_1M="$1.00",
-        custo_output_1M="$5.00",
-        tier="Pro",
-        creditos=2,
-        contexto_tokens=200_000,
-        status="Atual",
-        fonte="Anthropic Claude Platform docs",
-        logo="anthropic.JPG",
-        cor="#d62728",
-    ),
 
-    # Groq - modelos de texto atuais da tabela oficial.
-    _modelo(
-        empresa="Meta",
-        modelo_id="llama-3.1-8b-instant",
-        modelo_nome="Llama 3.1 8B Instant",
-        provedor="Groq",
-        base_url=GROQ_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="GROQ_API_KEY",
-        custo_input_1M="$0.05",
-        custo_output_1M="$0.08",
-        tier="Básico",
-        creditos=1,
-        contexto_tokens=131_072,
-        status="Produção",
-        fonte="Groq docs",
-        logo="meta.JPG",
-        cor="#9b59b6",
-    ),
-    _modelo(
-        empresa="Meta",
-        modelo_id="llama-3.3-70b-versatile",
-        modelo_nome="Llama 3.3 70B Versatile",
-        provedor="Groq",
-        base_url=GROQ_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="GROQ_API_KEY",
-        custo_input_1M="$0.59",
-        custo_output_1M="$0.79",
-        tier="Pro",
-        creditos=2,
-        contexto_tokens=131_072,
-        status="Produção",
-        fonte="Groq docs",
-        logo="meta.JPG",
-        cor="#9b59b6",
-    ),
-    _modelo(
-        empresa="OpenAI",
-        modelo_id="openai/gpt-oss-120b",
-        modelo_nome="GPT-OSS 120B",
-        provedor="Groq",
-        base_url=GROQ_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="GROQ_API_KEY",
-        custo_input_1M="$0.15",
-        custo_output_1M="$0.60",
-        tier="Básico",
-        creditos=1,
-        contexto_tokens=131_072,
-        status="Produção",
-        fonte="Groq docs",
-        logo="openai.jpg",
-        cor="#16a085",
-        selecionar_padrao=True,
-    ),
-    _modelo(
-        empresa="OpenAI",
-        modelo_id="openai/gpt-oss-20b",
-        modelo_nome="GPT-OSS 20B",
-        provedor="Groq",
-        base_url=GROQ_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="GROQ_API_KEY",
-        custo_input_1M="$0.075",
-        custo_output_1M="$0.30",
-        tier="Básico",
-        creditos=1,
-        contexto_tokens=131_072,
-        status="Produção",
-        fonte="Groq docs",
-        logo="openai.jpg",
-        cor="#16a085",
-    ),
-    _modelo(
-        empresa="Meta",
-        modelo_id="meta-llama/llama-4-scout-17b-16e-instruct",
-        modelo_nome="Llama 4 Scout 17B 16E",
-        provedor="Groq",
-        base_url=GROQ_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="GROQ_API_KEY",
-        custo_input_1M="$0.11",
-        custo_output_1M="$0.34",
-        tier="Preview",
-        creditos=1,
-        contexto_tokens=131_072,
-        status="Preview",
-        fonte="Groq docs",
-        logo="meta.JPG",
-        cor="#9b59b6",
-    ),
-    _modelo(
-        empresa="Qwen",
-        modelo_id="qwen/qwen3-32b",
-        modelo_nome="Qwen3 32B",
-        provedor="Groq",
-        base_url=GROQ_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="GROQ_API_KEY",
-        custo_input_1M="$0.29",
-        custo_output_1M="$0.59",
-        tier="Preview",
-        creditos=1,
-        contexto_tokens=131_072,
-        status="Preview",
-        fonte="Groq docs",
-        logo="qwen.JPG",
-        cor="#27ae60",
-    ),
-    _modelo(
-        empresa="Qwen",
-        modelo_id="qwen/qwen3.6-27b",
-        modelo_nome="Qwen3.6 27B",
-        provedor="Groq",
-        base_url=GROQ_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="GROQ_API_KEY",
-        custo_input_1M="$0.60",
-        custo_output_1M="$3.00",
-        tier="Preview",
-        creditos=2,
-        contexto_tokens=131_072,
-        status="Preview",
-        fonte="Groq docs",
-        logo="qwen.JPG",
-        cor="#27ae60",
-    ),
+def _direto(provedor, empresa, id_modelo, nome, entrada, saida, contexto, tier, creditos,
+            observacao, *, status="Atual", padrao=False):
+    base, tipo, chave, fonte = _ROTAS[provedor]
+    return _modelo(
+        empresa=empresa, modelo_id=id_modelo, modelo_nome=nome, provedor=provedor,
+        base_url=base, api_tipo=tipo, api_key_secret=chave,
+        custo_input_1M=f"${entrada:.2f}", custo_output_1M=f"${saida:.2f}",
+        contexto_tokens=contexto, tier=tier, creditos=creditos, status=status,
+        fonte=fonte, logo=_logo_da_empresa(empresa),
+        cor={"OpenAI":"#1f77b4", "Google Gemini":"#4285f4", "Anthropic":"#d97757",
+             "Groq":"#f55036", "X.AI":"#1a1a1a", "DeepSeek":"#4d6bfe"}[provedor],
+        observacao=observacao, selecionar_padrao=padrao,
+    )
 
-    # X.AI - modelos atuais retornados pelo endpoint /v1/models.
-    _modelo(
-        empresa="X.AI",
-        modelo_id="grok-4.3",
-        modelo_nome="Grok 4.3",
-        provedor="X.AI",
-        base_url=XAI_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="XAI_API_KEY",
-        custo_input_1M="$12.50",
-        custo_output_1M="$25.00",
-        tier="Elite",
-        creditos=10,
-        contexto_tokens=1_000_000,
-        status="Atual",
-        fonte="X.AI models API",
-        logo="xai.JPG",
-        cor="#2ca02c",
-    ),
-    _modelo(
-        empresa="X.AI",
-        modelo_id="grok-4.20-0309-reasoning",
-        modelo_nome="Grok 4.20 Reasoning",
-        provedor="X.AI",
-        base_url=XAI_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="XAI_API_KEY",
-        custo_input_1M="$12.50",
-        custo_output_1M="$25.00",
-        tier="Elite",
-        creditos=10,
-        contexto_tokens=1_000_000,
-        status="Atual",
-        fonte="X.AI models API",
-        logo="xai.JPG",
-        cor="#2ca02c",
-    ),
-    _modelo(
-        empresa="X.AI",
-        modelo_id="grok-4.20-0309-non-reasoning",
-        modelo_nome="Grok 4.20 Non-Reasoning",
-        provedor="X.AI",
-        base_url=XAI_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="XAI_API_KEY",
-        custo_input_1M="$12.50",
-        custo_output_1M="$25.00",
-        tier="Elite",
-        creditos=10,
-        contexto_tokens=1_000_000,
-        status="Atual",
-        fonte="X.AI models API",
-        logo="xai.JPG",
-        cor="#2ca02c",
-    ),
-    _modelo(
-        empresa="X.AI",
-        modelo_id="grok-build-0.1",
-        modelo_nome="Grok Build 0.1",
-        provedor="X.AI",
-        base_url=XAI_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="XAI_API_KEY",
-        custo_input_1M="$10.00",
-        custo_output_1M="$20.00",
-        tier="Pro",
-        creditos=4,
-        contexto_tokens=256_000,
-        status="Atual",
-        fonte="X.AI models API",
-        logo="xai.JPG",
-        cor="#2ca02c",
-    ),
 
-    # DeepSeek - modelos atuais retornados pelo endpoint /models.
-    _modelo(
-        empresa="DeepSeek",
-        modelo_id="deepseek-v4-flash",
-        modelo_nome="DeepSeek V4 Flash",
-        provedor="DeepSeek",
-        base_url=DEEPSEEK_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="DEEPSEEK_API_KEY",
-        custo_input_1M="N/D",
-        custo_output_1M="N/D",
-        tier="Básico",
-        creditos=1,
-        contexto_tokens=None,
-        status="Atual",
-        fonte="DeepSeek models API",
-        logo="deepseek.JPG",
-        cor="#9467bd",
-    ),
-    _modelo(
-        empresa="DeepSeek",
-        modelo_id="deepseek-v4-pro",
-        modelo_nome="DeepSeek V4 Pro",
-        provedor="DeepSeek",
-        base_url=DEEPSEEK_BASE_URL,
-        api_tipo="chat_completions",
-        api_key_secret="DEEPSEEK_API_KEY",
-        custo_input_1M="N/D",
-        custo_output_1M="N/D",
-        tier="Pro",
-        creditos=2,
-        contexto_tokens=None,
-        status="Atual",
-        fonte="DeepSeek models API",
-        logo="deepseek.JPG",
-        cor="#9467bd",
-    ),
-]
+def _catalogo_direto():
+    return [
+        _direto("OpenAI", "OpenAI", "gpt-6.2-astra", "GPT-6.2 Astra", 8, 40,
+                1_050_000, "Elite", 10, "Raciocínio avançado. Acima de 272 mil tokens: US$ 16 / US$ 60 por milhão."),
+        _direto("OpenAI", "OpenAI", "gpt-6.2-sol", "GPT-6.2 Sol", 2, 10,
+                1_050_000, "Pro", 5, "Acima de 272 mil tokens: US$ 4 / US$ 15 por milhão."),
+        _direto("OpenAI", "OpenAI", "gpt-6-luna", "GPT-6 Luna", .10, .50,
+                1_050_000, "Básico", 2, "Acima de 272 mil tokens de entrada: US$ 0,20 / US$ 0,75 por milhão.", padrao=True),
+        _direto("Google Gemini", "Google", "gemini-4-carbon", "Gemini 4 Carbon", 4, 20,
+                1_048_576, "Elite", 5, "Modelo multimodal de ponta. Camada paga."),
+        _direto("Google Gemini", "Google", "gemini-4-neon", "Gemini 4 Neon", 3, 15,
+                1_048_576, "Pro", 4, "Modelo multimodal de baixa latência. Camada paga."),
+        _direto("Google Gemini", "Google", "gemini-4-hydrogen", "Gemini 4 Hydrogen", 1.50, 7.50,
+                1_048_576, "Pro", 2, "Multimodal para uso geral. Compatível com Chat Completions."),
+        _direto("Google Gemini", "Google", "gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", .30, 2.50,
+                1_048_576, "Básico", 1, "Modelo econômico. O limite indicado é de entrada.", padrao=True),
+        _direto("Anthropic", "Anthropic", "claude-fable-5-2", "Claude Fable 5.2", 8, 40,
+                1_000_000, "Elite", 10, "Raciocínio complexo e tarefas longas."),
+        _direto("Anthropic", "Anthropic", "claude-opus-5-5", "Claude Opus 5.5", 4, 20,
+                1_000_000, "Elite", 5, "Modelo avançado para código e análise."),
+        _direto("Anthropic", "Anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5", 2, 10,
+                1_000_000, "Pro", 2, "Equilíbrio entre velocidade e capacidade.", padrao=True),
+        _direto("Anthropic", "Anthropic", "claude-haiku-5-5", "Claude Haiku 5.5", .10, .50,
+                1_000_000, "Básico", 1, "Até 100 mil tokens de entrada. Acima: US$ 0,50 / US$ 2,50 por milhão."),
+        _direto("Groq", "OpenAI", "openai/gpt-oss-120b", "GPT-OSS 120B", .33, .71,
+                131_072, "Básico", 1, "Modelo aberto de raciocínio, servido pela Groq.", padrao=True),
+        _direto("Groq", "OpenAI", "openai/gpt-oss-20b", "GPT-OSS 20B", .17, .36,
+                131_072, "Básico", 1, "Alternativa aberta mais econômica na Groq."),
+        _direto("Groq", "Qwen", "qwen/qwen3.8-27b", "Qwen 3.8 27B", .80, 4,
+                131_072, "Preview", 2, "Multimodal e com raciocínio configurável.", status="Preview"),
+        _direto("X.AI", "xAI", "grok-4.7", "Grok 4.7", 2, 6,
+                500_000, "Elite", 10, "A partir de 200 mil tokens de entrada: US$ 4 / US$ 12 por milhão.", padrao=True),
+        _direto("X.AI", "xAI", "grok-4.3", "Grok 4.3", 1.25, 2.50,
+                1_000_000, "Pro", 4, "A partir de 200 mil tokens de entrada: US$ 2,50 / US$ 5 por milhão."),
+        _direto("DeepSeek", "DeepSeek", "deepseek-flash", "DeepSeek V4.1 Flash", .30, 1.20,
+                1_000_000, "Básico", 1, "Pico sem cache. Fora do pico: US$ 0,15 / US$ 0,60 por milhão.", padrao=True),
+        _direto("DeepSeek", "DeepSeek", "deepseek-v4-pro", "DeepSeek V4 Pro", 1.32, 3.96,
+                1_000_000, "Pro", 2, "Pico sem cache. Fora do pico: US$ 0,66 / US$ 1,98 por milhão."),
+    ]
 
 
 # ---------------------------------------------------------------------------
-# OpenRouter Free: carregado ao vivo de /api/v1/models.
-#
-# A lista costumava ser fixa aqui, e envelhecia mal: modelos ":free" entram e
-# saem do catálogo toda semana, então o app acabava oferecendo model_ids que já
-# retornavam 404. Agora o catálogo vem da API (com cache em disco de 6h) e o
-# snapshot abaixo é só a rede de segurança para quando não houver rede nem cache.
+# OpenRouter Free: lista dinâmica com fallback.
 # ---------------------------------------------------------------------------
 
 # Ordem de preferência para o que já vem marcado no Laboratório. Só entram os
@@ -539,6 +187,7 @@ LOGOS_POR_EMPRESA = {
     "openai": "openai.jpg",
     "qwen": "qwen.JPG",
     "x.ai": "xai.JPG",
+    "xai": "xai.JPG",
     "z.ai": "zai.JPG",
 }
 
@@ -623,6 +272,7 @@ def _carregar_openrouter_free():
                 observacao=_observacao_openrouter(criado, expira),
             )
             for empresa, modelo_id, nome, contexto, expira, criado in OPENROUTER_FREE_SNAPSHOT
+            if not expira or expira >= datetime.now(timezone.utc).date().isoformat()
         ]
         status = {
             "origem": "snapshot",
@@ -660,6 +310,7 @@ def _carregar_openrouter_free():
     return modelos, status
 
 
+modelos_db = _catalogo_direto()
 modelos_openrouter, OPENROUTER_STATUS = _carregar_openrouter_free()
 modelos_db.extend(modelos_openrouter)
 
@@ -694,6 +345,44 @@ def obter_info_modelo(uid_ou_modelo_id):
     ]
     if not modelo.empty:
         return modelo.iloc[0].to_dict()
+    return None
+
+
+# Tarifas legadas para estimar sessões abertas antes da atualização.
+_TARIFAS_LEGADAS = {
+    "Anthropic::claude-fable-5": ("$10.00", "$50.00"),
+    "Anthropic::claude-haiku-4-5-20251001": ("$1.00", "$5.00"),
+    "Anthropic::claude-sonnet-5": ("$2.00", "$10.00"),
+    "DeepSeek::deepseek-v4-flash": ("N/D", "N/D"),
+    "Google Gemini::gemini-3.1-flash-lite": ("$0.25", "$1.50"),
+    "Google Gemini::gemini-3.1-pro-preview": ("$2.00", "$12.00"),
+    "Google Gemini::gemini-3.5-flash": ("$1.50", "$9.00"),
+    "Groq::llama-3.1-8b-instant": ("$0.05", "$0.08"),
+    "Groq::llama-3.3-70b-versatile": ("$0.59", "$0.79"),
+    "Groq::meta-llama/llama-4-scout-17b-16e-instruct": ("$0.11", "$0.34"),
+    "Groq::qwen/qwen3-32b": ("$0.29", "$0.59"),
+    "Groq::qwen/qwen3.6-27b": ("$0.60", "$3.00"),
+    "OpenAI::gpt-5.6-luna": ("$1.00", "$6.00"),
+    "OpenAI::gpt-5.6-sol": ("$5.00", "$30.00"),
+    "OpenAI::gpt-5.6-terra": ("$2.50", "$15.00"),
+    "X.AI::grok-4.20-0309-non-reasoning": ("$12.50", "$25.00"),
+    "X.AI::grok-4.20-0309-reasoning": ("$12.50", "$25.00"),
+    "X.AI::grok-build-0.1": ("$10.00", "$20.00"),
+}
+
+
+def obter_tarifas(provedor, modelo_id):
+    uid = f"{provedor}::{modelo_id}"
+    atual = df_modelos.loc[df_modelos["uid"] == uid]
+    if not atual.empty:
+        linha = atual.iloc[0]
+        return linha["custo_input_1M"], linha["custo_output_1M"]
+    if uid in _TARIFAS_LEGADAS:
+        return _TARIFAS_LEGADAS[uid]
+    if not provedor:
+        modelo = obter_info_modelo(modelo_id)
+        if modelo:
+            return modelo["custo_input_1M"], modelo["custo_output_1M"]
     return None
 
 
